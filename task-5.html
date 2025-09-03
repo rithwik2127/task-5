@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="max-age=3600">
+    <title>Simple E-Commerce Store</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for enhanced visuals */
+        body {
+            background: #e0e7ff; /* Fallback for older browsers */
+            background: linear-gradient(135deg, #e0e7ff 0%, #e9d5ff 100%);
+            min-height: 100vh;
+        }
+        footer {
+            background: #1e5f8a; /* Fallback */
+            background: linear-gradient(135deg, #1e3a8a 0%, #4c1d95 100%);
+        }
+        .cart-item {
+            transition: all 0.3s ease;
+        }
+        .cart-item:hover {
+            background-color: #f1f5f9;
+        }
+        .product-card {
+            transition: transform 0.2s;
+        }
+        .product-card:hover {
+            transform: scale(1.05);
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Ensure accessibility focus styles */
+        button:focus, input:focus, select:focus {
+            outline: 2px solid #2563eb;
+            outline-offset: 2px;
+        }
+    </style>
+</head>
+<body class="font-sans">
+    <!-- Header -->
+    <header class="bg-blue-600 text-white p-4 sticky top-0 z-10">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold">E-Shop</h1>
+            <div class="flex items-center space-x-4">
+                <input 
+                    type="text" 
+                    id="search-input" 
+                    placeholder="Search products..." 
+                    class="px-2 py-1 rounded text-black w-48 focus:outline-none focus:ring-2 focus:ring-blue-400" 
+                    aria-label="Search products"
+                >
+                <div class="relative">
+                    <button 
+                        id="cart-toggle" 
+                        class="flex items-center space-x-2 focus:outline-none" 
+                        aria-label="Toggle cart"
+                    >
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                        </svg>
+                        <span id="cart-count" class="bg-red-500 text-white rounded-full px-2 py-1 text-xs">0</span>
+                    </button>
+                    <!-- Cart Dropdown -->
+                    <div id="cart-dropdown" class="absolute right-0 mt-2 w-80 bg-white text-black shadow-lg rounded-lg hidden" aria-hidden="true">
+                        <div id="cart-items" class="p-4"></div>
+                        <div class="p-4 border-t">
+                            <p class="font-bold">Total: $<span id="cart-total">0.00</span></p>
+                            <button 
+                                id="checkout-btn" 
+                                class="mt-2 w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 focus:outline-none" 
+                                aria-label="Proceed to checkout"
+                            >
+                                Checkout
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto py-8">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-3xl font-bold text-center">Our Products</h2>
+            <select id="sort-select" class="px-2 py-1 rounded text-black focus:outline-none focus:ring-2 focus:ring-blue-400" aria-label="Sort products">
+                <option value="name-asc">Name (A-Z)</option>
+                <option value="name-desc">Name (Z-A)</option>
+                <option value="price-asc">Price (Low to High)</option>
+                <option value="price-desc">Price (High to Low)</option>
+            </select>
+        </div>
+        <div id="product-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"></div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-white p-4 text-center">
+        <p>&copy; 2025 E-Shop. All rights reserved.</p>
+    </footer>
+
+    <script defer>
+        // Sample product data
+        const products = [
+            { id: 1, name: "Wireless Headphones", price: 59.99, image: "https://res.cloudinary.com/outdoor-warehouse/image/upload/c_fill,f_auto,q_auto:good/v1575961299/uploads/assets/1015483-H4i.jpg" },
+            { id: 2, name: "Smart Watch", price: 99.99, image: "https://istarmax.com/wp-content/uploads/2023/02/GTS3-view-1-1024x1024.webp" },
+            { id: 3, name: "Bluetooth Speaker", price: 39.99, image: "https://tse3.mm.bing.net/th/id/OIP.f0lVkHkT4A9y0QKTnXm22QHaG-?rs=1&pid=ImgDetMain&o=7&rm=3" },
+            { id: 4, name: "Macbook", price: 1950.99, image: "https://tse2.mm.bing.net/th/id/OIP.SMPmMul6BLpP74FcRgxzmwHaEK?rs=1&pid=ImgDetMain&o=7&rm=3" },
+        ];
+
+        let cart = JSON.parse(localStorage.getItem('cart')) || [];
+
+        // DOM Elements
+        const productList = document.getElementById('product-list');
+        const cartItems = document.getElementById('cart-items');
+        const cartTotal = document.getElementById('cart-total');
+        const cartCount = document.getElementById('cart-count');
+        const cartToggle = document.getElementById('cart-toggle');
+        const cartDropdown = document.getElementById('cart-dropdown');
+        const checkoutBtn = document.getElementById('checkout-btn');
+        const searchInput = document.getElementById('search-input');
+        const sortSelect = document.getElementById('sort-select');
+
+        // Render products
+        function renderProducts(filteredProducts = products) {
+            productList.innerHTML = '';
+            filteredProducts.forEach(product => {
+                const productCard = document.createElement('div');
+                productCard.className = 'product-card bg-white rounded-lg shadow-md p-4 fade-in';
+                productCard.innerHTML = `
+                    <img src="${product.image}" data-src="${product.image}" alt="${product.name}" class="w-full h-40 object-cover rounded" loading="lazy">
+                    <h3 class="text-lg font-semibold mt-2">${product.name}</h3>
+                    <p class="text-gray-600">$${product.price.toFixed(2)}</p>
+                    <button 
+                        onclick="addToCart(${product.id})" 
+                        class="mt-2 w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 focus:outline-none" 
+                        aria-label="Add ${product.name} to cart"
+                    >
+                        Add to Cart
+                    </button>
+                `;
+                productList.appendChild(productCard);
+            });
+        }
+
+        // Sort products
+        function sortProducts() {
+            const sortValue = sortSelect.value;
+            let sortedProducts = [...products];
+            if (sortValue === 'name-asc') {
+                sortedProducts.sort((a, b) => a.name.localeCompare(b.name));
+            } else if (sortValue === 'name-desc') {
+                sortedProducts.sort((a, b) => b.name.localeCompare(a.name));
+            } else if (sortValue === 'price-asc') {
+                sortedProducts.sort((a, b) => a.price - b.price);
+            } else if (sortValue === 'price-desc') {
+                sortedProducts.sort((a, b) => b.price - a.price);
+            }
+            renderProducts(sortedProducts.filter(product => 
+                product.name.toLowerCase().includes(searchInput.value.toLowerCase())
+            ));
+        }
+
+        // Add to cart
+        function addToCart(productId) {
+            const product = products.find(p => p.id === productId);
+            const cartItem = cart.find(item => item.id === productId);
+
+            if (cartItem) {
+                cartItem.quantity++;
+            } else {
+                cart.push({ ...product, quantity: 1 });
+            }
+
+            localStorage.setItem('cart', JSON.stringify(cart));
+            updateCart();
+        }
+
+        // Update quantity in cart
+        function updateQuantity(productId, change) {
+            const cartItem = cart.find(item => item.id === productId);
+            if (cartItem) {
+                cartItem.quantity += change;
+                if (cartItem.quantity <= 0) {
+                    cart = cart.filter(item => item.id !== productId);
+                }
+                localStorage.setItem('cart', JSON.stringify(cart));
+                updateCart();
+            }
+        }
+
+        // Update cart UI
+        function updateCart() {
+            cartItems.innerHTML = '';
+            let total = 0;
+            let itemCount = 0;
+
+            cart.forEach(item => {
+                total += item.price * item.quantity;
+                itemCount += item.quantity;
+                const cartItem = document.createElement('div');
+                cartItem.className = 'cart-item flex justify-between items-center p-2 fade-in';
+                cartItem.innerHTML = `
+                    <div>
+                        <p>${item.name} (x${item.quantity})</p>
+                        <p>$${ (item.price * item.quantity).toFixed(2)}</p>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button 
+                            onclick="updateQuantity(${item.id}, -1)" 
+                            class="text-blue-500 hover:text-blue-700 focus:outline-none" 
+                            aria-label="Decrease quantity of ${item.name}"
+                        >
+                            -
+                        </button>
+                        <span>${item.quantity}</span>
+                        <button 
+                            onclick="updateQuantity(${item.id}, 1)" 
+                            class="text-blue-500 hover:text-blue-700 focus:outline-none" 
+                            aria-label="Increase quantity of ${item.name}"
+                        >
+                            +
+                        </button>
+                        <button 
+                            onclick="updateQuantity(${item.id}, -${item.quantity})" 
+                            class="text-red-500 hover:text-red-700 focus:outline-none" 
+                            aria-label="Remove ${item.name} from cart"
+                        >
+                            Remove
+                        </button>
+                    </div>
+                `;
+                cartItems.appendChild(cartItem);
+            });
+
+            cartTotal.textContent = total.toFixed(2);
+            cartCount.textContent = itemCount;
+            cartDropdown.setAttribute('aria-hidden', cart.length === 0 ? 'true' : 'false');
+        }
+
+        // Toggle cart dropdown
+        cartToggle.addEventListener('click', () => {
+            cartDropdown.classList.toggle('hidden');
+        });
+
+        // Search functionality
+        searchInput.addEventListener('input', () => {
+            sortProducts();
+        });
+
+        // Sort functionality
+        sortSelect.addEventListener('change', () => {
+            sortProducts();
+        });
+
+        // Checkout functionality
+        checkoutBtn.addEventListener('click', () => {
+            if (cart.length === 0) {
+                alert('Your cart is empty!');
+            } else {
+                alert('Thank you for your purchase!');
+                cart = [];
+                localStorage.setItem('cart', JSON.stringify(cart));
+                updateCart();
+                cartDropdown.classList.add('hidden');
+            }
+        });
+
+        // Lazy loading polyfill
+        if (!('loading' in HTMLImageElement.prototype)) {
+            const images = document.querySelectorAll('img[data-src]');
+            const observer = new IntersectionObserver(entries => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.src = entry.target.dataset.src;
+                        observer.unobserve(entry.target);
+                    }
+                });
+            });
+            images.forEach(img => observer.observe(img));
+        }
+
+        // Keyboard مبلغation for accessibility
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !cartDropdown.classList.contains('hidden')) {
+                cartDropdown.classList.add('hidden');
+            }
+        });
+
+        // Initialize
+        renderProducts();
+        updateCart();
+    </script>
+</body>
+</html>
